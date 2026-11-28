@@ -1,0 +1,110 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+# ---------------------------------------------------------------------------
+# CMake, MSVC, Visual Studio, Clang, GCC & Android NDK Build Artifacts
+# ---------------------------------------------------------------------------
+/build/
+/out/
+CMakeCache.txt
+CMakeFiles/
+cmake_install.cmake
+CTestTestfile.cmake
+DartConfiguration.tcl
+compile_commands.json
+Testing/
+_deps/
+CMakeUserPresets.json
+
+# Compiled binaries, libraries, debug symbols, and intermediate objects
+*.exe
+*.dll
+*.lib
+*.exp
+*.pdb
+*.ilk
+*.ipdb
+*.iobj
+*.obj
+*.o
+*.a
+*.so
+*.so.*
+*.dylib
+*.tlog
+*.log
+*.idb
+*.lastbuildstate
+
+# Visual Studio / VS Code / CLion / IDE user & machine-specific directories
+.vs/
+.vscode/
+.idea/
+*.sln
+*.vcxproj
+*.vcxproj.filters
+*.vcxproj.user
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+
+# ---------------------------------------------------------------------------
+# Node.js / Vite / Tauri v2 / Rust / Cargo Build Artifacts
+# ---------------------------------------------------------------------------
+node_modules/
+app/node_modules/
+app/dist/
+app/dist-ssr/
+app/.vite/
+app/src-tauri/target/
+app/src-tauri/gen/
+app/src-tauri/WixTools/
+target/
+*.tsbuildinfo
+
+# ---------------------------------------------------------------------------
+# Secrets, Hugging Face Tokens, Credentials & Local Environment Files
+# ---------------------------------------------------------------------------
+.env
+.env.*
+*.env
+!*example.env
+.hf_token
+*hf_token*
+*token*.txt
+*secret*
+*.pem
+*.key
+*.pfx
+*.cer
+
+# ---------------------------------------------------------------------------
+# Local ML Model Weights, Checkpoints & Exported Local Reports
+# (Never commit large local models or reports containing local desktop paths)
+# ---------------------------------------------------------------------------
+*.gguf
+*.safetensors
+*.bin
+*.pt
+*.pth
+*.onnx
+/models/
+/reports/
+report*.json
+imgui.ini
+
+# ---------------------------------------------------------------------------
+# OS & Temporary Files (Windows / macOS / Linux)
+# ---------------------------------------------------------------------------
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+.DS_Store
+.AppleDouble
+.LSOverride
+*~
+*.swp
+*.swo
+*.tmp
+*.bak

@@ -1,0 +1,77 @@
+{
+  "id": "hybrid_qwen3_5",
+  "name": "Qwen3.5 Hybrid (3x Gated DeltaNet -> 1x Gated Attention)",
+  "family": "hybrid",
+  "priority": 85,
+  "match": {
+    "arch_patterns": [
+      "qwen3_5",
+      "qwen3_next",
+      "qwen3.5"
+    ],
+    "tensor_any_substrings": [
+      "linear_attn.in_proj_qkvz",
+      "linear_attn.A_log",
+      "linear_attn.conv1d"
+    ]
+  },
+  "layer_pattern": {
+    "mode": "repeating_cycle",
+    "interval_config_key": "full_attention_interval",
+    "default_cycle": [
+      "gated_deltanet_block",
+      "gated_deltanet_block",
+      "gated_deltanet_block",
+      "gated_attention_block"
+    ]
+  },
+  "block_templates": {
+    "gated_deltanet_block": {
+      "label": "Gated DeltaNet + FFN Block",
+      "kind": "gated_deltanet",
+      "has_residual": true,
+      "subnodes": [
+        { "id": "attn_norm", "label": "RMSNorm", "op": "rmsnorm", "role": "Pre-mixer normalization", "tensor_match": ["input_layernorm", "attn_norm"] },
+        { "id": "in_proj", "label": "Linear Attn Projections (Q, K, V, z, alpha, beta)", "op": "linear_split", "role": "Projects hidden state into Q/K/V, output gate z, decay alpha, and write beta", "tensor_match": ["in_proj_qkvz", "in_proj_ba", "in_proj_qkv", "in_proj_a", "in_proj_b", "linear_attn.in_proj"] },
+        { "id": "short_conv", "label": "Short Causal Conv1D + SiLU", "op": "conv1d", "role": "Depthwise short convolution over Q/K/V streams", "tensor_match": ["conv1d"] },
+        { "id": "deltanet_scan", "label": "Gated Delta Rule Recurrence", "op": "deltanet_scan", "role": "Linear-attention recurrent state update with exponential decay A_log and dt_bias", "tensor_match": ["A_log", "dt_bias", "linear_attn.norm"] },
+        { "id": "out_proj", "label": "Gated Output Projection", "op": "linear", "role": "Applies output gate and projects back to residual stream", "tensor_match": ["linear_attn.out_proj", "out_proj"] },
+        { "id": "ffn_norm", "label": "Post-Mixer RMSNorm", "op": "rmsnorm", "role": "Pre-FFN normalization", "tensor_match": ["post_attention_layernorm", "ffn_norm"] },
+        { "id": "ffn", "label": "SwiGLU / MoE Feed-Forward", "op": "mlp", "role": "Feed-forward network (dense SwiGLU or sparse MoE)", "tensor_match": ["mlp.", "ffn_", "experts.", "shared_expert"] }
+      ],
+      "edges": [
+        { "from": "input", "to": "attn_norm", "label": "h" },
+        { "from": "attn_norm", "to": "in_proj", "label": "norm(h)" },
+        { "from": "in_proj", "to": "short_conv", "label": "Q, K, V" },
+        { "from": "in_proj", "to": "deltanet_scan", "label": "alpha, beta, z" },
+        { "from": "short_conv", "to": "deltanet_scan", "label": "conv(Q, K, V)" },
+        { "from": "deltanet_scan", "to": "out_proj", "label": "gated state out" },
+        { "from": "out_proj", "to": "ffn_norm", "label": "+ residual", "is_residual": true },
+        { "from": "ffn_norm", "to": "ffn", "label": "norm(h1)" },
+        { "from": "ffn", "to": "output", "label": "+ residual", "is_residual": true }
+      ]
+    },
+    "gated_attention_block": {
+      "label": "Gated Full Attention + FFN Block",
+      "kind": "attention",
+      "has_residual": true,
+      "subnodes": [
+        { "id": "attn_norm", "label": "RMSNorm", "op": "rmsnorm", "role": "Pre-attention normalization", "tensor_match": ["input_layernorm", "attn_norm"] },
+        { "id": "qkv_proj", "label": "Gated Q / K / V Projections", "op": "linear", "role": "Projects hidden state to GQA Q (with output gate), K, and V heads", "tensor_match": ["q_proj", "k_proj", "v_proj", "attn_q", "attn_k", "attn_v"] },
+        { "id": "sdpa", "label": "QK-Norm + Partial RoPE + Gated SDPA", "op": "attention", "role": "Full-context causal attention with KV cache and sigmoid output gating", "tensor_match": ["q_norm", "k_norm"] },
+        { "id": "o_proj", "label": "Output Projection", "op": "linear", "role": "Projects gated attention output back to residual stream", "tensor_match": ["o_proj", "attn_output"] },
+        { "id": "ffn_norm", "label": "Post-Attention RMSNorm", "op": "rmsnorm", "role": "Pre-FFN normalization", "tensor_match": ["post_attention_layernorm", "ffn_norm"] },
+        { "id": "ffn", "label": "SwiGLU / MoE Feed-Forward", "op": "mlp", "role": "Feed-forward network (dense SwiGLU or sparse MoE)", "tensor_match": ["mlp.", "ffn_", "experts.", "shared_expert"] }
+      ],
+      "edges": [
+        { "from": "input", "to": "attn_norm", "label": "h" },
+        { "from": "attn_norm", "to": "qkv_proj", "label": "norm(h)" },
+        { "from": "qkv_proj", "to": "sdpa", "label": "Q, K, V, gate" },
+        { "from": "sdpa", "to": "o_proj", "label": "gated attn_out" },
+        { "from": "o_proj", "to": "ffn_norm", "label": "+ residual", "is_residual": true },
+        { "from": "ffn_norm", "to": "ffn", "label": "norm(h1)" },
+        { "from": "ffn", "to": "output", "label": "+ residual", "is_residual": true }
+      ]
+    }
+  }
+}

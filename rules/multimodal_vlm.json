@@ -1,0 +1,66 @@
+{
+  "id": "multimodal_vlm",
+  "name": "Multimodal Vision/Audio + Language Backbone",
+  "family": "multimodal",
+  "priority": 100,
+  "match": {
+    "arch_patterns": [
+      "qwen2_vl",
+      "qwen2_5_vl",
+      "qwen3_vl",
+      "llava",
+      "internvl",
+      "pixtral",
+      "mistral3",
+      "llama4",
+      "gemma3",
+      "phi4_multimodal",
+      "nemotron_vl",
+      "radio",
+      "whisper",
+      "qwen2_audio"
+    ],
+    "config_any_keys": [
+      "vision_config",
+      "audio_config",
+      "visual_config"
+    ],
+    "tensor_any_substrings": [
+      "visual.",
+      "vision_tower.",
+      "vision_model.",
+      "audio_tower.",
+      "audio_encoder.",
+      "multi_modal_projector.",
+      "mm_projector."
+    ]
+  },
+  "multimodal": {
+    "vision_prefixes": [
+      "visual.",
+      "vision_tower.",
+      "vision_model.",
+      "model.visual.",
+      "model.vision_tower.",
+      "v."
+    ],
+    "audio_prefixes": [
+      "audio_tower.",
+      "audio_encoder.",
+      "audio_model.",
+      "model.audio_tower.",
+      "a."
+    ],
+    "projector_prefixes": [
+      "multi_modal_projector.",
+      "mm_projector.",
+      "visual.merger.",
+      "model.multi_modal_projector.",
+      "projector.",
+      "mm."
+    ]
+  },
+  "layer_pattern": {
+    "mode": "delegate_backbone"
+  }
+}

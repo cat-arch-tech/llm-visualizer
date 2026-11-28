@@ -1,0 +1,47 @@
+{
+  "id": "gated_deltanet",
+  "name": "Gated DeltaNet Linear-Attention Model",
+  "family": "linear_attention",
+  "priority": 75,
+  "match": {
+    "arch_patterns": [
+      "gated_deltanet",
+      "deltanet"
+    ],
+    "tensor_any_substrings": [
+      "deltanet",
+      "g_proj"
+    ]
+  },
+  "layer_pattern": {
+    "mode": "uniform",
+    "block": "gated_deltanet_block"
+  },
+  "block_templates": {
+    "gated_deltanet_block": {
+      "label": "Gated DeltaNet Layer",
+      "kind": "gated_deltanet",
+      "has_residual": true,
+      "subnodes": [
+        { "id": "norm", "label": "RMSNorm", "op": "rmsnorm", "role": "Pre-mixer normalization", "tensor_match": ["input_layernorm", "attn_norm"] },
+        { "id": "qkvg_proj", "label": "Q / K / V / Gate / Decay Projections", "op": "linear_split", "role": "Projects hidden state into Q, K, V, output gate, decay alpha, and beta", "tensor_match": ["q_proj", "k_proj", "v_proj", "g_proj", "b_proj", "a_proj", "in_proj"] },
+        { "id": "conv1d", "label": "Short Causal Conv1D + SiLU", "op": "conv1d", "role": "Short depthwise causal convolution over Q, K, V", "tensor_match": ["conv1d", "q_conv1d", "k_conv1d", "v_conv1d"] },
+        { "id": "delta_scan", "label": "Gated Delta Rule Scan", "op": "deltanet_scan", "role": "Linear-attention recurrent state update with constant-size state matrix", "tensor_match": ["A_log", "dt_bias", "o_norm"] },
+        { "id": "o_proj", "label": "Output Projection", "op": "linear", "role": "Projects gated DeltaNet output to residual stream", "tensor_match": ["o_proj", "out_proj"] },
+        { "id": "ffn_norm", "label": "Post-Mixer RMSNorm", "op": "rmsnorm", "role": "Pre-MLP normalization", "tensor_match": ["post_attention_layernorm", "ffn_norm"] },
+        { "id": "mlp", "label": "SwiGLU MLP", "op": "mlp", "role": "Feed-forward network with residual skip", "tensor_match": ["gate_proj", "up_proj", "down_proj", "ffn_"] }
+      ],
+      "edges": [
+        { "from": "input", "to": "norm", "label": "h" },
+        { "from": "norm", "to": "qkvg_proj", "label": "norm(h)" },
+        { "from": "qkvg_proj", "to": "conv1d", "label": "Q, K, V" },
+        { "from": "conv1d", "to": "delta_scan", "label": "conv(Q, K, V)" },
+        { "from": "qkvg_proj", "to": "delta_scan", "label": "gate, alpha, beta" },
+        { "from": "delta_scan", "to": "o_proj", "label": "gated state out" },
+        { "from": "o_proj", "to": "ffn_norm", "label": "+ residual", "is_residual": true },
+        { "from": "ffn_norm", "to": "mlp", "label": "norm(h1)" },
+        { "from": "mlp", "to": "output", "label": "+ residual", "is_residual": true }
+      ]
+    }
+  }
+}

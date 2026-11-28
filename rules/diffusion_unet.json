@@ -1,0 +1,77 @@
+{
+  "id": "diffusion_unet",
+  "name": "Diffusion UNet (SDXL, SD 1.5 / 2.1, LDM)",
+  "family": "diffusion_unet",
+  "priority": 86,
+  "match": {
+    "arch_patterns": [
+      "unet",
+      "stable_diffusion",
+      "sdxl",
+      "ldm"
+    ],
+    "config_any_keys": [
+      "down_block_types",
+      "up_block_types",
+      "cross_attention_dim"
+    ],
+    "tensor_any_substrings": [
+      "down_blocks.",
+      "mid_block.",
+      "up_blocks.",
+      "model.diffusion_model.input_blocks."
+    ]
+  },
+  "layer_pattern": {
+    "mode": "diffusion_unet"
+  },
+  "block_templates": {
+    "unet_down_block": {
+      "label": "UNet Downsampling Stage (Encoder)",
+      "kind": "diffusion_unet",
+      "has_residual": true,
+      "subnodes": [
+        { "id": "resnets", "label": "ResNet Blocks (GroupNorm + Conv2D + Time Emb)", "op": "conv2d", "role": "Spatial residual convolutions conditioned on diffusion timestep", "tensor_match": ["resnets.", "in_layers", "out_layers", "emb_layers", "conv_shortcut"] },
+        { "id": "attentions", "label": "Spatial Self-Attn + Text Cross-Attention", "op": "attention", "role": "Conditions spatial feature maps on CLIP text encoder states", "tensor_match": ["attentions.", "transformer_blocks.", "attn1", "attn2"] },
+        { "id": "downsamplers", "label": "Strided Conv2D Downsampler", "op": "downsample", "role": "Halves spatial HxW resolution while expanding channels", "tensor_match": ["downsamplers.", "op.weight"] }
+      ],
+      "edges": [
+        { "from": "input", "to": "resnets", "label": "latent + temb" },
+        { "from": "resnets", "to": "attentions", "label": "features + text_ctx" },
+        { "from": "attentions", "to": "downsamplers", "label": "attended features" },
+        { "from": "downsamplers", "to": "output", "label": "downsampled (H/2, W/2)" },
+        { "from": "attentions", "to": "output", "label": "U-Net skip -> Up Block", "is_residual": true }
+      ]
+    },
+    "unet_mid_block": {
+      "label": "UNet Mid Block (Bottleneck)",
+      "kind": "diffusion_unet",
+      "has_residual": true,
+      "subnodes": [
+        { "id": "resnets", "label": "Bottleneck ResNet Blocks", "op": "conv2d", "role": "Deepest latent resolution residual convolutions", "tensor_match": ["resnets."] },
+        { "id": "attentions", "label": "Bottleneck Self + Cross Attention", "op": "attention", "role": "Global spatial attention at lowest latent resolution", "tensor_match": ["attentions.", "transformer_blocks."] }
+      ],
+      "edges": [
+        { "from": "input", "to": "resnets", "label": "bottleneck latent" },
+        { "from": "resnets", "to": "attentions", "label": "features + text_ctx" },
+        { "from": "attentions", "to": "output", "label": "refined bottleneck" }
+      ]
+    },
+    "unet_up_block": {
+      "label": "UNet Upsampling Stage (Decoder + Skip Concat)",
+      "kind": "diffusion_unet",
+      "has_residual": true,
+      "subnodes": [
+        { "id": "resnets", "label": "ResNet Blocks (Concatenated with Encoder Skip)", "op": "conv2d", "role": "Fuses upsampled decoder features with matching Down Block skip features", "tensor_match": ["resnets."] },
+        { "id": "attentions", "label": "Spatial Self-Attn + Text Cross-Attention", "op": "attention", "role": "Refines high-resolution features with prompt conditioning", "tensor_match": ["attentions.", "transformer_blocks."] },
+        { "id": "upsamplers", "label": "Nearest-Neighbor + Conv2D Upsampler", "op": "upsample", "role": "Doubles spatial HxW resolution", "tensor_match": ["upsamplers."] }
+      ],
+      "edges": [
+        { "from": "input", "to": "resnets", "label": "concat(decoder, encoder_skip)", "is_residual": true },
+        { "from": "resnets", "to": "attentions", "label": "fused features + text_ctx" },
+        { "from": "attentions", "to": "upsamplers", "label": "attended features" },
+        { "from": "upsamplers", "to": "output", "label": "upsampled (2H, 2W)" }
+      ]
+    }
+  }
+}

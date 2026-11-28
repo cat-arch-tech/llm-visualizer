@@ -1,0 +1,82 @@
+{
+  "id": "diffusion_mmdit",
+  "name": "Diffusion Transformer / MMDiT (Flux, SD3, Wan, CogVideoX)",
+  "family": "diffusion_dit",
+  "priority": 88,
+  "match": {
+    "arch_patterns": [
+      "flux",
+      "sd3",
+      "mmdit",
+      "dit",
+      "wan",
+      "cogvideo",
+      "hunyuan_video",
+      "pixart",
+      "lumina",
+      "auraflow"
+    ],
+    "config_any_keys": [
+      "num_single_layers",
+      "joint_attention_dim",
+      "pooled_projection_dim",
+      "guidance_embeds"
+    ],
+    "tensor_any_substrings": [
+      "double_blocks.",
+      "single_blocks.",
+      "transformer_blocks.",
+      "time_text_embed.",
+      "img_in.weight",
+      "x_embedder.proj"
+    ]
+  },
+  "layer_pattern": {
+    "mode": "diffusion_dit"
+  },
+  "block_templates": {
+    "double_stream_block": {
+      "label": "MMDiT Double-Stream Block (Joint Image + Text Attn)",
+      "kind": "diffusion_dit",
+      "has_residual": true,
+      "subnodes": [
+        { "id": "adaln_mod", "label": "adaLN-Zero Conditioning Modulation", "op": "adaln", "role": "Modulates image and text streams from timestep + pooled text embeddings (shift/scale/gate)", "tensor_match": ["img_mod", "txt_mod", "norm1", "norm1_context", "scale_shift_table"] },
+        { "id": "img_qkv", "label": "Image Stream Q / K / V Projection", "op": "linear", "role": "Projects latent image/video patch tokens into attention Q, K, V", "tensor_match": ["img_attn.qkv", "attn.to_q", "attn.to_k", "attn.to_v", "img_attn.norm", "norm_q", "norm_k"] },
+        { "id": "txt_qkv", "label": "Text Stream Q / K / V Projection", "op": "linear", "role": "Projects prompt text embeddings into joint attention Q, K, V", "tensor_match": ["txt_attn.qkv", "add_q_proj", "add_k_proj", "add_v_proj", "txt_attn.norm", "norm_added_q", "norm_added_k"] },
+        { "id": "joint_attn", "label": "Joint 2D/3D RoPE Multi-Modal Attention", "op": "attention", "role": "Joint self+cross attention across concatenated [text, image] tokens", "tensor_match": ["img_attn.proj", "txt_attn.proj", "to_out", "to_add_out"] },
+        { "id": "img_mlp", "label": "Image Stream FFN (GELU / SwiGLU)", "op": "mlp", "role": "Feed-forward network on image/video latent stream", "tensor_match": ["img_mlp", "ff.net"] },
+        { "id": "txt_mlp", "label": "Text Stream FFN", "op": "mlp", "role": "Feed-forward network on conditioning text stream", "tensor_match": ["txt_mlp", "ff_context"] }
+      ],
+      "edges": [
+        { "from": "input", "to": "adaln_mod", "label": "img, txt, temb" },
+        { "from": "adaln_mod", "to": "img_qkv", "label": "mod(img)" },
+        { "from": "adaln_mod", "to": "txt_qkv", "label": "mod(txt)" },
+        { "from": "img_qkv", "to": "joint_attn", "label": "Q_img, K_img, V_img" },
+        { "from": "txt_qkv", "to": "joint_attn", "label": "Q_txt, K_txt, V_txt" },
+        { "from": "joint_attn", "to": "img_mlp", "label": "img + gate*attn", "is_residual": true },
+        { "from": "joint_attn", "to": "txt_mlp", "label": "txt + gate*attn", "is_residual": true },
+        { "from": "img_mlp", "to": "output", "label": "img_out + residual", "is_residual": true },
+        { "from": "txt_mlp", "to": "output", "label": "txt_out + residual", "is_residual": true }
+      ]
+    },
+    "single_stream_block": {
+      "label": "DiT Single-Stream Block (Fused Parallel Attn + MLP)",
+      "kind": "diffusion_dit",
+      "has_residual": true,
+      "subnodes": [
+        { "id": "modulation", "label": "adaLN Modulation", "op": "adaln", "role": "Timestep + guidance shift/scale/gate modulation", "tensor_match": ["modulation", "norm."] },
+        { "id": "linear1", "label": "Fused QKV + MLP Up Projection", "op": "linear_split", "role": "Single fused projection split into [Q, K, V] and parallel MLP gate", "tensor_match": ["linear1", "proj_mlp", "to_q", "to_k", "to_v"] },
+        { "id": "attn_mlp", "label": "Parallel RoPE Attention + GELU Branch", "op": "attention", "role": "Runs joint attention and MLP activation in parallel", "tensor_match": ["norm_q", "norm_k", "qk_norm"] },
+        { "id": "linear2", "label": "Fused Output Projection", "op": "linear", "role": "Projects concatenated [attn_out, mlp_out] back to latent stream", "tensor_match": ["linear2", "proj_out", "to_out"] }
+      ],
+      "edges": [
+        { "from": "input", "to": "modulation", "label": "[txt, img], temb" },
+        { "from": "modulation", "to": "linear1", "label": "mod(h)" },
+        { "from": "linear1", "to": "attn_mlp", "label": "Q, K, V | mlp_in" },
+        { "from": "attn_mlp", "to": "linear2", "label": "concat(attn, gelu(mlp))" },
+        { "from": "linear2", "to": "output", "label": "gate * delta" },
+        { "from": "input", "to": "output", "label": "residual skip", "is_residual": true }
+      ]
+    }
+  }
+}

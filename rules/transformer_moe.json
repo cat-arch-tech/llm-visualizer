@@ -1,0 +1,63 @@
+{
+  "id": "transformer_moe",
+  "name": "Mixture-of-Experts (MoE) Transformer",
+  "family": "moe_transformer",
+  "priority": 70,
+  "match": {
+    "arch_patterns": [
+      "deepseek",
+      "mixtral",
+      "qwen2_moe",
+      "qwen3_moe",
+      "dbrx",
+      "olmoe",
+      "arctic",
+      "grok",
+      "phimoe",
+      "gpt_oss"
+    ],
+    "config_any_keys": [
+      "num_local_experts",
+      "n_routed_experts",
+      "num_experts"
+    ],
+    "tensor_any_substrings": [
+      ".experts.",
+      "ffn_gate_exps",
+      "ffn_gate_inp",
+      "shared_experts"
+    ]
+  },
+  "layer_pattern": {
+    "mode": "uniform",
+    "block": "moe_transformer_block"
+  },
+  "block_templates": {
+    "moe_transformer_block": {
+      "label": "Transformer MoE Block",
+      "kind": "moe_transformer",
+      "has_residual": true,
+      "subnodes": [
+        { "id": "attn_norm", "label": "RMSNorm", "op": "rmsnorm", "role": "Pre-attention normalization", "tensor_match": ["input_layernorm", "attn_norm"] },
+        { "id": "attention", "label": "Self-Attention (GQA / MLA + RoPE)", "op": "attention", "role": "Multi-head GQA or MLA latent-projected causal attention", "tensor_match": ["self_attn", "attn_q", "attn_k", "attn_v", "attn_kv", "attn_output", "q_a_proj", "kv_a_proj"] },
+        { "id": "ffn_norm", "label": "Post-Attention RMSNorm", "op": "rmsnorm", "role": "Pre-MoE normalization", "tensor_match": ["post_attention_layernorm", "ffn_norm"] },
+        { "id": "router", "label": "Router Gate + Aux-Loss-Free Bias", "op": "moe_router", "role": "Selects top-k routed experts per token (with optional e_score_correction_bias)", "tensor_match": ["mlp.gate.weight", "block_sparse_moe.gate", "ffn_gate_inp", "e_score_correction_bias", "exp_probs_b"] },
+        { "id": "routed_experts", "label": "Top-k Routed Expert Bank", "op": "moe_experts", "role": "Sparse routed SwiGLU experts (k of E active per token)", "tensor_match": ["experts.", "ffn_gate_exps", "ffn_up_exps", "ffn_down_exps"] },
+        { "id": "shared_experts", "label": "Always-On Shared Experts", "op": "mlp", "role": "Dense shared expert(s) active on every token", "tensor_match": ["shared_experts", "shared_expert", "shexp"] },
+        { "id": "moe_combine", "label": "MoE Combine", "op": "add", "role": "Combines top-k routed expert sum with shared expert output", "tensor_match": [] }
+      ],
+      "edges": [
+        { "from": "input", "to": "attn_norm", "label": "h" },
+        { "from": "attn_norm", "to": "attention", "label": "norm(h)" },
+        { "from": "attention", "to": "ffn_norm", "label": "+ residual", "is_residual": true },
+        { "from": "ffn_norm", "to": "router", "label": "norm(h1)" },
+        { "from": "ffn_norm", "to": "routed_experts", "label": "tokens" },
+        { "from": "router", "to": "routed_experts", "label": "top-k gates" },
+        { "from": "ffn_norm", "to": "shared_experts", "label": "always-on" },
+        { "from": "routed_experts", "to": "moe_combine", "label": "weighted routed" },
+        { "from": "shared_experts", "to": "moe_combine", "label": "shared" },
+        { "from": "moe_combine", "to": "output", "label": "+ residual", "is_residual": true }
+      ]
+    }
+  }
+}

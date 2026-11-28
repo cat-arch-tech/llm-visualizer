@@ -1,0 +1,65 @@
+ModelViz — Third-Party Software Notices
+=======================================
+
+ModelViz is licensed under the GNU Affero General Public License v3.0 (AGPL-3.0).
+See LICENSE in the repository root for full terms.
+
+ModelViz statically links the following third-party open-source components:
+
+------------------------------------------------------------------------------
+1. yyjson v0.10.0 (third_party/yyjson/)
+Source: https://github.com/ibireme/yyjson
+License: MIT License
+------------------------------------------------------------------------------
+Copyright (c) 2020 YaoYuan <ibireme@gmail.com>
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+------------------------------------------------------------------------------
+2. Dear ImGui v1.91.8 (third_party/imgui/)
+Source: https://github.com/ocornut/imgui
+License: MIT License
+------------------------------------------------------------------------------
+Copyright (c) 2014-2025 Omar Cornut
+
+Includes the following embedded third-party components within third_party/imgui/:
+- stb libraries (imstb_rectpack.h, imstb_textedit.h, imstb_truetype.h):
+  Copyright (c) 2017 Sean Barrett — Dual-licensed under MIT License / Public Domain (Unlicense)
+  Source: https://github.com/nothings/stb
+- ProggyClean bitmap font (embedded in imgui_draw.cpp):
+  Copyright (c) 2004, 2005 Tristan Grimmer — MIT License
+  Source: https://www.proggyfonts.net/
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

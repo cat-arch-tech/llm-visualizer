@@ -1,0 +1,64 @@
+{
+  "id": "transformer_dense_gqa_mla",
+  "name": "Standard / GQA / MLA Transformer",
+  "family": "transformer",
+  "priority": 50,
+  "match": {
+    "arch_patterns": [
+      "llama",
+      "qwen2",
+      "qwen3",
+      "mistral",
+      "gemma",
+      "gemma2",
+      "phi3",
+      "phi",
+      "internlm",
+      "cohere",
+      "command-r",
+      "starcoder",
+      "olmo",
+      "gpt2",
+      "gpt_neox",
+      "falcon",
+      "granite",
+      "smollm"
+    ],
+    "tensor_any_substrings": [
+      "self_attn.q_proj",
+      "self_attn.q_a_proj",
+      "attn_q.weight",
+      "attn_qkv.weight"
+    ]
+  },
+  "layer_pattern": {
+    "mode": "uniform",
+    "block": "transformer_block"
+  },
+  "block_templates": {
+    "transformer_block": {
+      "label": "Transformer Decoder Block",
+      "kind": "transformer",
+      "has_residual": true,
+      "subnodes": [
+        { "id": "attn_norm", "label": "RMSNorm", "op": "rmsnorm", "role": "Pre-attention normalization", "tensor_match": ["input_layernorm", "attn_norm", "ln_1"] },
+        { "id": "qkv_proj", "label": "Self-Attention Projections (Q/K/V or MLA Latent)", "op": "linear", "role": "Projects hidden state to Q/K/V (MHA/GQA) or compressed MLA latent representations", "tensor_match": ["q_proj", "k_proj", "v_proj", "qkv_proj", "q_a_proj", "q_b_proj", "kv_a_proj", "kv_b_proj", "attn_q", "attn_k", "attn_v", "attn_qkv"] },
+        { "id": "sdpa", "label": "RoPE + Causal Attention", "op": "attention", "role": "Rotary positional embedding and scaled dot-product attention (global or sliding window)", "tensor_match": ["q_norm", "k_norm", "rotary_emb"] },
+        { "id": "o_proj", "label": "Output Projection", "op": "linear", "role": "Projects attention output back to residual stream", "tensor_match": ["o_proj", "attn_output", "c_proj"] },
+        { "id": "ffn_norm", "label": "Post-Attention RMSNorm", "op": "rmsnorm", "role": "Pre-MLP normalization", "tensor_match": ["post_attention_layernorm", "ffn_norm", "ln_2"] },
+        { "id": "mlp_gate_up", "label": "SwiGLU / GeGLU Gate & Up Projection", "op": "linear_split", "role": "Expands hidden state into gated activation branches", "tensor_match": ["gate_proj", "up_proj", "gate_up_proj", "ffn_gate", "ffn_up", "c_fc"] },
+        { "id": "mlp_down", "label": "MLP Down Projection", "op": "linear", "role": "Projects gated intermediate activations back to model dimension", "tensor_match": ["down_proj", "ffn_down"] }
+      ],
+      "edges": [
+        { "from": "input", "to": "attn_norm", "label": "h" },
+        { "from": "attn_norm", "to": "qkv_proj", "label": "norm(h)" },
+        { "from": "qkv_proj", "to": "sdpa", "label": "Q, K, V" },
+        { "from": "sdpa", "to": "o_proj", "label": "attn_out" },
+        { "from": "o_proj", "to": "ffn_norm", "label": "+ residual", "is_residual": true },
+        { "from": "ffn_norm", "to": "mlp_gate_up", "label": "norm(h1)" },
+        { "from": "mlp_gate_up", "to": "mlp_down", "label": "SiLU/GELU(gate) * up" },
+        { "from": "mlp_down", "to": "output", "label": "+ residual", "is_residual": true }
+      ]
+    }
+  }
+}

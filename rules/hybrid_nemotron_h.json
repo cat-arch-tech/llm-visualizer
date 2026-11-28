@@ -1,0 +1,114 @@
+{
+  "id": "hybrid_nemotron_h",
+  "name": "NemotronH Hybrid (Mamba-2 / MoE / Attention / MTP)",
+  "family": "hybrid",
+  "priority": 90,
+  "match": {
+    "arch_patterns": [
+      "nemotron_h",
+      "nemotronh",
+      "bamba",
+      "jamba",
+      "zamba"
+    ],
+    "config_any_keys": [
+      "hybrid_override_pattern"
+    ]
+  },
+  "layer_pattern": {
+    "mode": "pattern_string",
+    "config_key": "hybrid_override_pattern",
+    "symbol_map": {
+      "M": "mamba2_block",
+      "E": "moe_block",
+      "*": "attention_block",
+      "-": "mlp_block"
+    }
+  },
+  "block_templates": {
+    "mamba2_block": {
+      "label": "Mamba-2 SSM Layer",
+      "kind": "mamba2",
+      "has_residual": true,
+      "subnodes": [
+        { "id": "norm", "label": "RMSNorm", "op": "rmsnorm", "role": "Pre-mixer normalization", "tensor_match": ["norm", "attn_norm"] },
+        { "id": "in_proj", "label": "Input Projection (Split z | x,B,C | dt)", "op": "linear_split", "role": "Projects residual into gate z, conv inputs [x, B, C], and step dt", "tensor_match": ["in_proj", "ssm_in"] },
+        { "id": "conv1d", "label": "Causal Conv1D + SiLU", "op": "conv1d", "role": "Depthwise causal 1D convolution over [x, B, C] with SiLU activation", "tensor_match": ["conv1d", "ssm_conv1d"] },
+        { "id": "ssd_scan", "label": "Multi-Head SSD Scan", "op": "ssm_scan", "role": "State Space Duality recurrent scan using A_log, dt_bias, and skip D", "tensor_match": ["A_log", "ssm_a", "dt_bias", "ssm_dt", ".D", "ssm_d"] },
+        { "id": "gated_norm", "label": "Gated RMSNorm (y * SiLU(z))", "op": "gated_rmsnorm", "role": "Applies z gate branch and normalizes SSD output", "tensor_match": ["mixer.norm", "ssm_norm"] },
+        { "id": "out_proj", "label": "Output Projection", "op": "linear", "role": "Projects gated SSD output back to residual stream", "tensor_match": ["out_proj", "ssm_out"] }
+      ],
+      "edges": [
+        { "from": "input", "to": "norm", "label": "h" },
+        { "from": "norm", "to": "in_proj", "label": "norm(h)" },
+        { "from": "in_proj", "to": "conv1d", "label": "[x, B, C]" },
+        { "from": "in_proj", "to": "ssd_scan", "label": "dt" },
+        { "from": "in_proj", "to": "gated_norm", "label": "gate z" },
+        { "from": "conv1d", "to": "ssd_scan", "label": "SiLU(conv([x, B, C]))" },
+        { "from": "ssd_scan", "to": "gated_norm", "label": "y" },
+        { "from": "gated_norm", "to": "out_proj", "label": "norm(y * SiLU(z))" },
+        { "from": "out_proj", "to": "output", "label": "delta" },
+        { "from": "input", "to": "output", "label": "residual skip", "is_residual": true }
+      ]
+    },
+    "moe_block": {
+      "label": "Mixture-of-Experts FFN Layer",
+      "kind": "moe",
+      "has_residual": true,
+      "subnodes": [
+        { "id": "norm", "label": "RMSNorm", "op": "rmsnorm", "role": "Pre-MoE normalization", "tensor_match": ["norm", "ffn_norm"] },
+        { "id": "router", "label": "Router Gate + Aux-Loss-Free Bias", "op": "moe_router", "role": "Computes top-k expert routing probabilities with load-balance bias", "tensor_match": ["gate.weight", "ffn_gate_inp", "e_score_correction_bias", "exp_probs_b"] },
+        { "id": "routed_experts", "label": "Top-k Routed Expert Bank", "op": "moe_experts", "role": "Sparse routed MLP experts (k of E active per token)", "tensor_match": ["experts.", "ffn_gate_exps", "ffn_up_exps", "ffn_down_exps"] },
+        { "id": "shared_experts", "label": "Always-On Shared Experts", "op": "mlp", "role": "Dense shared expert branch active for every token", "tensor_match": ["shared_experts", "shexp"] },
+        { "id": "combine", "label": "Weighted Combine", "op": "add", "role": "Sums weighted top-k routed outputs and shared expert output", "tensor_match": [] }
+      ],
+      "edges": [
+        { "from": "input", "to": "norm", "label": "h" },
+        { "from": "norm", "to": "router", "label": "norm(h)" },
+        { "from": "norm", "to": "routed_experts", "label": "tokens" },
+        { "from": "router", "to": "routed_experts", "label": "top-k routing" },
+        { "from": "norm", "to": "shared_experts", "label": "always-on branch" },
+        { "from": "routed_experts", "to": "combine", "label": "routed sum" },
+        { "from": "shared_experts", "to": "combine", "label": "shared out" },
+        { "from": "combine", "to": "output", "label": "delta" },
+        { "from": "input", "to": "output", "label": "residual skip", "is_residual": true }
+      ]
+    },
+    "attention_block": {
+      "label": "Global Self-Attention Layer",
+      "kind": "attention",
+      "has_residual": true,
+      "subnodes": [
+        { "id": "norm", "label": "RMSNorm", "op": "rmsnorm", "role": "Pre-attention normalization", "tensor_match": ["norm", "attn_norm"] },
+        { "id": "qkv_proj", "label": "Q / K / V Projections", "op": "linear", "role": "Projects hidden state to Query, Key, and Value heads (GQA)", "tensor_match": ["q_proj", "k_proj", "v_proj", "qkv_proj", "attn_q", "attn_k", "attn_v"] },
+        { "id": "sdpa", "label": "RoPE + Scaled Dot-Product Attention", "op": "attention", "role": "Applies positional embeddings and causal KV-cached attention", "tensor_match": ["q_norm", "k_norm"] },
+        { "id": "o_proj", "label": "Output Projection", "op": "linear", "role": "Projects attention heads back to residual stream", "tensor_match": ["o_proj", "attn_output"] }
+      ],
+      "edges": [
+        { "from": "input", "to": "norm", "label": "h" },
+        { "from": "norm", "to": "qkv_proj", "label": "norm(h)" },
+        { "from": "qkv_proj", "to": "sdpa", "label": "Q, K, V" },
+        { "from": "sdpa", "to": "o_proj", "label": "attn_out" },
+        { "from": "o_proj", "to": "output", "label": "delta" },
+        { "from": "input", "to": "output", "label": "residual skip", "is_residual": true }
+      ]
+    },
+    "mlp_block": {
+      "label": "Dense Feed-Forward (MLP) Layer",
+      "kind": "mlp",
+      "has_residual": true,
+      "subnodes": [
+        { "id": "norm", "label": "RMSNorm", "op": "rmsnorm", "role": "Pre-MLP normalization", "tensor_match": ["norm", "ffn_norm"] },
+        { "id": "up_proj", "label": "Up / Gate Projection", "op": "linear", "role": "Expands hidden state with Squared-ReLU or SwiGLU activation", "tensor_match": ["up_proj", "gate_proj", "ffn_up", "ffn_gate"] },
+        { "id": "down_proj", "label": "Down Projection", "op": "linear", "role": "Projects intermediate state back to model dimension", "tensor_match": ["down_proj", "ffn_down"] }
+      ],
+      "edges": [
+        { "from": "input", "to": "norm", "label": "h" },
+        { "from": "norm", "to": "up_proj", "label": "norm(h)" },
+        { "from": "up_proj", "to": "down_proj", "label": "act(h)" },
+        { "from": "down_proj", "to": "output", "label": "delta" },
+        { "from": "input", "to": "output", "label": "residual skip", "is_residual": true }
+      ]
+    }
+  }
+}
