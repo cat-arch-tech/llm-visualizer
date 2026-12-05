@@ -1076,7 +1076,19 @@ void ModelVizUiApp::render_explorer_tab() {
                         model_.config_had_nonstandard_json ? " [Infinity/NaN sanitized]" : "");
             ImGui::Separator();
             if (model_.has_config_json) {
-                ImGui::TextWrapped("%s", model_.sanitized_config_json.c_str());
+                constexpr size_t kMaxPreviewBytes = 65536;
+                if (model_.sanitized_config_json.size() <= kMaxPreviewBytes) {
+                    ImGui::TextWrapped("%s", model_.sanitized_config_json.c_str());
+                } else {
+                    const std::string preview =
+                        model_.sanitized_config_json.substr(0, kMaxPreviewBytes);
+                    ImGui::TextWrapped("%s", preview.c_str());
+                    ImGui::Separator();
+                    ImGui::TextDisabled(
+                        "... truncated display at 64 KiB (full config.json is %s)",
+                        format_bytes(model_.sanitized_config_json.size()).c_str()
+                    );
+                }
             } else {
                 ImGui::TextDisabled("No config.json attached.");
             }

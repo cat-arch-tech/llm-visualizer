@@ -74,10 +74,20 @@ bool arch_pattern_matches(std::string_view arch, std::string_view pat) noexcept 
     return false;
 }
 
-bool starts_with_any_ci(std::string_view name, const std::vector<std::string>& prefixes) {
-    const std::string lower = to_lower_ascii(name);
+bool starts_with_ci(std::string_view str, std::string_view prefix) noexcept {
+    if (prefix.empty() || prefix.size() > str.size()) return false;
+    for (size_t i = 0; i < prefix.size(); ++i) {
+        if (std::tolower(static_cast<unsigned char>(str[i])) !=
+            std::tolower(static_cast<unsigned char>(prefix[i]))) {
+            return false;
+        }
+    }
+    return true;
+}
+
+bool starts_with_any_ci(std::string_view name, const std::vector<std::string>& prefixes) noexcept {
     for (const auto& p : prefixes) {
-        if (!p.empty() && lower.starts_with(to_lower_ascii(p))) {
+        if (starts_with_ci(name, p)) {
             return true;
         }
     }
@@ -436,22 +446,25 @@ GraphNode build_layer_group_node(
         group.active_parameters += active_p;
         group.byte_size += t.byte_size;
 
-        bool assigned = false;
+        // Assign to the sub-node with the longest (most specific) matching tensor pattern so
+        // specific names like "mixer.norm.weight" are never shadowed by generic "norm".
+        size_t best_si = tpl.subnodes.size();
+        size_t best_pat_len = 0;
         for (size_t si = 0; si < tpl.subnodes.size(); ++si) {
             for (const auto& pat : tpl.subnodes[si].tensor_match) {
-                if (contains_ci(t.name, pat)) {
-                    auto& cn = group.children[si];
-                    cn.tensors.push_back(make_tensor_ref(model, tidx));
-                    cn.total_parameters += t.element_count;
-                    cn.active_parameters += active_p;
-                    cn.byte_size += t.byte_size;
-                    assigned = true;
-                    break;
+                if (pat.size() > best_pat_len && contains_ci(t.name, pat)) {
+                    best_pat_len = pat.size();
+                    best_si = si;
                 }
             }
-            if (assigned) break;
         }
-        if (!assigned) {
+        if (best_si < tpl.subnodes.size()) {
+            auto& cn = group.children[best_si];
+            cn.tensors.push_back(make_tensor_ref(model, tidx));
+            cn.total_parameters += t.element_count;
+            cn.active_parameters += active_p;
+            cn.byte_size += t.byte_size;
+        } else {
             group.tensors.push_back(make_tensor_ref(model, tidx));
         }
     }
@@ -465,7 +478,7 @@ struct MutableTree {
     uint64_t tensor_count = 0;
     uint64_t total_parameters = 0;
     uint64_t byte_size = 0;
-    std::map<std::string, MutableTree> children;
+    std::unordered_map<std::string, MutableTree> children;
 };
 
 TreemapNode freeze_treemap(const MutableTree& node) {
@@ -670,11 +683,24 @@ void build_backbone_graph(
         const uint64_t full_cycles = layer_sequence.size() / static_cast<size_t>(cycle_len);
 
         if (full_cycles >= 2 && full_cycles * cycle_len == layer_sequence.size()) {
-            // Collapse into a single collapsible macro-cycle node: `K × [3 × DeltaNet → 1 × Attn]`
+            const std::string& lin_id = layer_sequence[0];
+            const std::string& attn_id = layer_sequence[static_cast<size_t>(cycle_len - 1)];
+            const auto lin_it = rule.block_templates.find(lin_id);
+            const auto attn_it = rule.block_templates.find(attn_id);
+            const std::string lin_lbl =
+                (lin_it != rule.block_templates.end() && !lin_it->second.label.empty())
+                    ? lin_it->second.label
+                    : lin_id;
+            const std::string attn_lbl =
+                (attn_it != rule.block_templates.end() && !attn_it->second.label.empty())
+                    ? attn_it->second.label
+                    : attn_id;
+
+            // Collapse into a single collapsible macro-cycle node: `K × [(C-1) × Linear → 1 × Attn]`
             GraphNode macro;
             macro.id = "macro_cycle_0";
             macro.label = std::to_string(full_cycles) + "x Hybrid Macro-Cycle (" +
-                          std::to_string(cycle_len - 1) + "x Gated DeltaNet -> 1x Gated Attention)";
+                          std::to_string(cycle_len - 1) + "x " + lin_lbl + " -> 1x " + attn_lbl + ")";
             macro.op = "macro_cycle";
             macro.kind = "hybrid_cycle";
             macro.role = "Repeating hybrid macro-cycle spanning all " +
@@ -694,11 +720,9 @@ void build_backbone_graph(
                 }
             }
 
-            const std::string& lin_id = layer_sequence[0];
-            const std::string& attn_id = layer_sequence[static_cast<size_t>(cycle_len - 1)];
-            if (auto it = rule.block_templates.find(lin_id); it != rule.block_templates.end()) {
+            if (lin_it != rule.block_templates.end()) {
                 GraphNode lin_group = build_layer_group_node(
-                    it->second,
+                    lin_it->second,
                     "macro_cycle_0.linear",
                     cycle_len - 1,
                     0,
@@ -712,9 +736,9 @@ void build_backbone_graph(
                 macro.byte_size += lin_group.byte_size;
                 macro.children.push_back(std::move(lin_group));
             }
-            if (auto it = rule.block_templates.find(attn_id); it != rule.block_templates.end()) {
+            if (attn_it != rule.block_templates.end()) {
                 GraphNode attn_group = build_layer_group_node(
-                    it->second,
+                    attn_it->second,
                     "macro_cycle_0.attention",
                     1,
                     static_cast<int64_t>(cycle_len - 1),
@@ -1561,21 +1585,20 @@ TreemapNode build_parameter_treemap(const ModelIR& model) {
         root.byte_size += t.byte_size;
 
         MutableTree* cur = &root;
-        std::string prefix_acc;
         size_t pos = 0;
         while (pos < t.name.size()) {
             size_t sep = t.name.find_first_of("./", pos);
             if (sep == std::string::npos) {
                 sep = t.name.size();
             }
-            const std::string seg = t.name.substr(pos, sep - pos);
-            if (!seg.empty()) {
-                if (!prefix_acc.empty()) prefix_acc.push_back('.');
-                prefix_acc += seg;
+            if (sep > pos) {
+                std::string seg(t.name.data() + pos, sep - pos);
                 auto& child = cur->children[seg];
                 if (child.name.empty()) {
-                    child.name = seg;
-                    child.full_prefix = prefix_acc;
+                    child.full_prefix = cur->full_prefix.empty()
+                                            ? seg
+                                            : (cur->full_prefix + "." + seg);
+                    child.name = std::move(seg);
                 }
                 child.tensor_count += 1;
                 child.total_parameters += t.element_count;
@@ -1613,9 +1636,13 @@ ArchitectureGraph reconstruct_architecture_graph(
         all_indices[i] = static_cast<uint64_t>(i);
     }
 
-    // Select highest-priority matching rule
+    // Select highest-priority matching rule (skip multimodal_vlm when diffusion metadata is explicit
+    // so Diffusers pipelines with image_encoder/vision_model go directly to their diffusion rule)
     const ArchitectureRule* matched = nullptr;
     for (const auto& rule : ruleset.rules) {
+        if (graph.hyperparams.is_diffusion && rule.pattern_mode == "delegate_backbone") {
+            continue;
+        }
         if (rule_matches(rule, model, cfg, all_indices)) {
             matched = &rule;
             break;
@@ -1698,7 +1725,13 @@ ArchitectureGraph reconstruct_architecture_graph(
         graph.is_fallback = false;
 
         if (backbone_rule != nullptr) {
-            build_backbone_graph(model, *backbone_rule, cfg, lang_idx, graph);
+            if (backbone_rule->pattern_mode == "diffusion_dit") {
+                build_diffusion_dit_graph(model, *backbone_rule, lang_idx, graph);
+            } else if (backbone_rule->pattern_mode == "diffusion_unet") {
+                build_diffusion_unet_graph(model, *backbone_rule, lang_idx, graph);
+            } else {
+                build_backbone_graph(model, *backbone_rule, cfg, lang_idx, graph);
+            }
         }
         return graph;
     }

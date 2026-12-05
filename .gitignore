@@ -72,7 +72,8 @@ target/
 .hf_token
 *hf_token*
 *token*.txt
-*secret*
+.secret*
+secrets.*
 *.pem
 *.key
 *.pfx

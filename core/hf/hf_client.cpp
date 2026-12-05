@@ -225,7 +225,8 @@ Status fetch_remote_shard_header(
 bool is_remote_diffusers_component(std::string_view key) noexcept {
     return key == "transformer" || key == "transformer_2" || key == "unet" ||
            key == "vae" || key == "text_encoder" || key == "text_encoder_2" ||
-           key == "text_encoder_3" || key == "prior" || key == "controlnet";
+           key == "text_encoder_3" || key == "prior" || key == "controlnet" ||
+           key == "image_encoder";
 }
 
 Status inspect_remote_diffusers_pipeline(
@@ -479,6 +480,25 @@ Result<ModelIR> inspect_hf_repo(
     if (!token.empty()) {
         headers.push_back(platform::HttpHeader{"Authorization", "Bearer " + token});
     }
+
+    // RAII guard to wipe sensitive token copies from heap memory on any exit path
+    struct TokenWiper {
+        std::string& tok;
+        std::vector<platform::HttpHeader>& hdrs;
+        static void wipe(std::string& s) noexcept {
+            volatile char* p = s.data();
+            for (size_t i = 0; i < s.size(); ++i) {
+                p[i] = '\0';
+            }
+            s.clear();
+        }
+        ~TokenWiper() noexcept {
+            wipe(tok);
+            for (auto& h : hdrs) {
+                wipe(h.value);
+            }
+        }
+    } token_wiper{token, headers};
 
     ModelIR model;
     model.format = MV_FORMAT_HF_REMOTE_SAFETENSORS;

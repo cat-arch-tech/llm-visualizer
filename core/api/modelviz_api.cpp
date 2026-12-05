@@ -44,24 +44,27 @@ struct mv_context {
 struct mv_model {
     mv::ModelIR ir;
     mutable std::mutex graph_cache_mutex;
-    mutable bool has_cached_hyperparams = false;
+    mutable bool has_cached_graph = false;
     mutable std::string cached_rules_dir;
-    mutable mv::graph::ArchHyperParams cached_hyperparams;
+    mutable mv::graph::ArchitectureGraph cached_graph;
 
-    const mv::graph::ArchHyperParams& get_or_build_hyperparams(std::string_view rules_dir) const {
+    const mv::graph::ArchitectureGraph& get_or_build_graph(std::string_view rules_dir) const {
         std::lock_guard<std::mutex> lock(graph_cache_mutex);
-        if (has_cached_hyperparams && cached_rules_dir == rules_dir) {
-            return cached_hyperparams;
+        if (has_cached_graph && cached_rules_dir == rules_dir) {
+            return cached_graph;
         }
         mv::graph::RuleSet ruleset;
         if (auto rs = mv::graph::load_rules_from_directory(rules_dir)) {
             ruleset = std::move(rs).value();
         }
-        const auto g = mv::graph::reconstruct_architecture_graph(ir, ruleset);
-        cached_hyperparams = g.hyperparams;
+        cached_graph = mv::graph::reconstruct_architecture_graph(ir, ruleset);
         cached_rules_dir = std::string(rules_dir);
-        has_cached_hyperparams = true;
-        return cached_hyperparams;
+        has_cached_graph = true;
+        return cached_graph;
+    }
+
+    const mv::graph::ArchHyperParams& get_or_build_hyperparams(std::string_view rules_dir) const {
+        return get_or_build_graph(rules_dir).hyperparams;
     }
 };
 
@@ -492,15 +495,11 @@ mv_status_code_t mv_model_reconstruct_graph_json(
     }
 
     try {
-        mv::graph::RuleSet ruleset;
         const std::string_view dir =
             (rules_dir_utf8 != nullptr && rules_dir_utf8[0] != '\0')
                 ? std::string_view(rules_dir_utf8)
                 : std::string_view("rules");
-        if (auto rs = mv::graph::load_rules_from_directory(dir)) {
-            ruleset = std::move(rs).value();
-        }
-        const auto graph = mv::graph::reconstruct_architecture_graph(model->ir, ruleset);
+        const auto& graph = model->get_or_build_graph(dir);
         auto json_res = mv::graph::serialize_graph_to_json(graph, pretty);
         if (!json_res) {
             return json_res.status().c_code();

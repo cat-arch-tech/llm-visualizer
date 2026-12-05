@@ -116,6 +116,17 @@ int main(int argc, char** argv) {
     std::string hf_token_storage;
     std::string hf_endpoint_storage;
 
+    struct CliTokenWiper {
+        std::string& tok;
+        ~CliTokenWiper() noexcept {
+            volatile char* p = tok.data();
+            for (size_t i = 0; i < tok.size(); ++i) {
+                p[i] = '\0';
+            }
+            tok.clear();
+        }
+    } cli_token_wiper{hf_token_storage};
+
     for (int i = 1; i < argc; ++i) {
         const std::string_view arg(argv[i]);
         if (arg == "-h" || arg == "--help") {

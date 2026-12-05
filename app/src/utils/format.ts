@@ -36,8 +36,9 @@ function cacheBytesPerElem(dtype: string): number {
       return 2;
     case "FP8":
     case "F8_E4M3":
-    case "Q8_0":
       return 1;
+    case "Q8_0":
+      return 34 / 32;
     case "Q4_0":
       return 0.5625;
     default:
@@ -60,6 +61,7 @@ export function computeMemoryEstimateLocal(
 
   let attnLayers = hp.attention_layer_count;
   if (
+    !hp.is_diffusion &&
     attnLayers === 0 &&
     hp.mamba_layer_count === 0 &&
     hp.deltanet_layer_count === 0 &&

@@ -83,6 +83,11 @@ export interface ArchHyperParams {
   has_vision_encoder: boolean;
   has_audio_encoder: boolean;
   has_projector: boolean;
+  is_diffusion?: boolean;
+  diffusion_double_layers?: number;
+  diffusion_single_layers?: number;
+  has_vae?: boolean;
+  has_text_encoder?: boolean;
 }
 
 export interface GraphEdge {

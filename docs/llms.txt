@@ -1,0 +1,27 @@
+# ModelViz — GGUF & SafeTensors ML Model Visualizer
+
+> ModelViz is a local-first C++20/C17 desktop and CLI tool for inspecting GGUF, SafeTensors, and Diffusers model architectures, quantization formats, and runtime VRAM footprints—without loading or downloading tensor weights.
+> Repository: https://github.com/cat-arch-tech/llm-visualizer
+
+## Format Compatibility
+- **GGUF (v2 & v3):** Zero-copy header mapping across all `ggml_type` 0..39 quants (F32, F16, BF16, Q4_0–Q8_1, Q2_K–Q8_K, IQ1–IQ4, TQ1_0/TQ2_0, MXFP4), KV metadata arrays, and payload bounds checks.
+- **SafeTensors (Local):** Single `.safetensors` files, sharded `model.safetensors.index.json` directories, `data_offsets` overlap/bounds validation, and sibling `config.json` (with lenient sanitization for `Infinity`/`-Infinity`/`NaN` tokens).
+- **Remote Hugging Face Repos:** Inspects public and gated (`HF_TOKEN`) `.safetensors` and Diffusers repos via HTTPS `Range: bytes=0-7` and `Range: bytes=8-{8+N-1}`—never downloading weights.
+- **Diffusers Pipelines (`model_index.json`):** Local and remote multi-component pipelines (`transformer`, `unet`, `vae`, `text_encoder*`, `image_encoder`).
+
+## Supported Architectures (`rules/*.json`)
+- **Transformers & MoE:** Dense, GQA, MLA (Llama, Qwen, Mistral, Gemma, DeepSeek-MLA), MoE with `e_score_correction_bias` and `shared_experts` (active vs. total params).
+- **SSM & Hybrid:** Pure Mamba-2 (`Mamba-Codestral-7B`), Gated DeltaNet, Nemotron-H (`hybrid_override_pattern` + MTP), Qwen3.5 (`3×DeltaNet → 1×Attn`).
+- **Diffusion & VLMs:** MMDiT/DiT (Flux.1, SD3/3.5, Wan2.1), UNet (SDXL, SD 1.5), Multimodal VLMs, plus prefix-tree fallback for unknown models.
+
+## Key Capabilities & Privacy
+- **Interactive VRAM & State Calculator:** 1K–1M context slider counting KV-cache on attention layers only (0 B for Diffusion) plus constant-size SSM/DeltaNet recurrent state.
+- **Privacy & Security:** Zero telemetry, zero accounts, TLS 1.2/1.3, HTTP `206` enforcement, response caps, HTTPS downgrade blocking, SSRF loopback redirect blocking, and cross-origin `Authorization` stripping.
+- **License & ABI:** GNU AGPL-3.0 (`yyjson` & `Dear ImGui` are MIT). Portable C17/C23 ABI (`include/modelviz.h`) for Windows 11 DX11 GUI, CLI, Linux, macOS, and Android.
+
+## CLI Examples
+```powershell
+modelviz-cli.exe llama-3-8b-q4_k_m.gguf --ctx 32768
+modelviz-cli.exe Mamba-Codestral-7B --graph --rules-dir rules
+modelviz-cli.exe --hf mistralai/Mamba-Codestral-7B-v0.1 --ctx 131072
+```

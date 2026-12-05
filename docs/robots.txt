@@ -1,0 +1,20 @@
+User-agent: *
+Allow: /
+
+# AI & Generative Search crawlers are explicitly welcomed to index documentation
+User-agent: GPTBot
+Allow: /
+
+User-agent: ChatGPT-User
+Allow: /
+
+User-agent: ClaudeBot
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: Google-Extended
+Allow: /
+
+Sitemap: https://cat-arch-tech.github.io/llm-visualizer/sitemap.xml

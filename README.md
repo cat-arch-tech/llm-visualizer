@@ -117,6 +117,7 @@ llm-visualizer/
 │   └── main_win32_dx11.cpp        # Native Windows 11 Win32 + DirectX 11 host
 ├── cli/main.cpp                   # Portable modelviz-cli linked against modelviz.h
 ├── app/                           # Optional Tauri v2 + TypeScript + React frontend
+├── docs/                          # GitHub Pages static demo site (SEO/GEO + llms.txt)
 └── tests/                         # 8 CTest unit/integration suites + pure C17 ABI test
 ```
 

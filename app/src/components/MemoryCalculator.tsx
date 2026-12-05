@@ -33,9 +33,10 @@ export const MemoryCalculator: React.FC<MemoryCalculatorProps> = ({ graph }) => 
 
   useEffect(() => {
     let cancelled = false;
+    setNativeEst(null);
     estimateMemoryNative(contextLength, batchSize, kvDtype, stateDtype)
       .then((res) => {
-        if (!cancelled && res) setNativeEst(res);
+        if (!cancelled) setNativeEst(res);
       })
       .catch(() => {
         if (!cancelled) setNativeEst(null);
@@ -43,7 +44,7 @@ export const MemoryCalculator: React.FC<MemoryCalculatorProps> = ({ graph }) => 
     return () => {
       cancelled = true;
     };
-  }, [contextLength, batchSize, kvDtype, stateDtype, graph.total_weight_bytes]);
+  }, [contextLength, batchSize, kvDtype, stateDtype, graph]);
 
   const est = nativeEst ?? localEst;
   const total = Math.max(1, est.total_vram_bytes);

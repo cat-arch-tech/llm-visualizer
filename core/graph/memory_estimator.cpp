@@ -19,8 +19,11 @@ double bytes_per_element_for_cache_dtype(std::string_view dtype_str) noexcept {
     });
     if (upper == "F32" || upper == "FP32") return 4.0;
     if (upper == "F16" || upper == "FP16" || upper == "BF16") return 2.0;
-    if (upper == "FP8" || upper == "F8_E4M3" || upper == "F8_E5M2" || upper == "Q8_0" || upper == "I8") {
+    if (upper == "FP8" || upper == "F8_E4M3" || upper == "F8_E5M2" || upper == "I8") {
         return 1.0;
+    }
+    if (upper == "Q8_0") {
+        return 34.0 / 32.0; // Q8_0 = 34 bytes / 32 elements (1.0625 bytes/elem)
     }
     if (upper == "Q4_0" || upper == "Q4_K" || upper == "F4" || upper == "INT4") {
         return 0.5625; // Q4_0 = 18 bytes / 32 elements = 0.5625 bytes/elem

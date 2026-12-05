@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ModelViz — GGUF &amp; SafeTensors ML Model Visualizer</title>
+  <meta name="description" content="Visualize GGUF (v2/v3, ggml_type 0..39), single and sharded SafeTensors, Diffusers pipelines, and remote Hugging Face repos without loading weights. Supports Transformers, MoE, Mamba-2, Hybrid DeltaNet, and Diffusion.">
+  <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large">
+  <meta name="referrer" content="no-referrer">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#f8fafc">
+
+  <!-- Strict Privacy & Security Content Security Policy -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none';">
+
+  <!-- Open Graph / Social Sharing -->
+  <link rel="canonical" href="https://cat-arch-tech.github.io/llm-visualizer/">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://cat-arch-tech.github.io/llm-visualizer/">
+  <meta property="og:title" content="ModelViz — GGUF &amp; SafeTensors ML Model Visualizer">
+  <meta property="og:description" content="Deep compatibility for GGUF v2/v3 (all 40 ggml_type quants), single/sharded SafeTensors, Diffusers model_index.json, and remote Hugging Face Range headers.">
+  <meta property="og:image" content="https://cat-arch-tech.github.io/llm-visualizer/og-card.svg">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="ModelViz — GGUF &amp; SafeTensors ML Model Visualizer">
+  <meta name="twitter:description" content="Inspect GGUF, SafeTensors, and Diffusers architectures plus exact KV-cache and recurrent-state VRAM without loading weights.">
+  <meta name="twitter:image" content="https://cat-arch-tech.github.io/llm-visualizer/og-card.svg">
+
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg">
+  <link rel="stylesheet" href="./styles.css">
+
+  <!-- Structured Data (SEO + GEO) -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "SoftwareApplication",
+        "name": "ModelViz",
+        "applicationCategory": "DeveloperApplication",
+        "operatingSystem": "Windows 11 (x64); Portable C++20 Core for Linux, macOS, Android",
+        "softwareVersion": "1.0",
+        "license": "https://www.gnu.org/licenses/agpl-3.0.en.html",
+        "codeRepository": "https://github.com/cat-arch-tech/llm-visualizer",
+        "url": "https://cat-arch-tech.github.io/llm-visualizer/",
+        "isAccessibleForFree": true,
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "USD"
+        },
+        "description": "Local-first C++20/C17 visualizer for GGUF (v2/v3, ggml_type 0..39), single and sharded SafeTensors, Diffusers model_index.json pipelines, and remote Hugging Face repositories via HTTP Range headers—without loading tensor weights.",
+        "featureList": [
+          "GGUF v2 & v3 header-only parsing across all ggml_type 0..39 quants (K-quants, I-quants, TQ, MXFP4)",
+          "Single and sharded SafeTensors (model.safetensors.index.json) with sibling config.json Infinity/NaN sanitization",
+          "Remote Hugging Face SafeTensors & Diffusers inspection via HTTP Range (bytes=0-7 and 8..8+N-1)",
+          "Declarative JSON architecture rules for Transformers, MoE, Mamba-2 SSM, Hybrid DeltaNet, VLMs, and Diffusion (MMDiT/UNet)",
+          "Exact 1K to 1M token KV-cache and constant recurrent-state VRAM calculator",
+          "Local-first privacy with zero telemetry and strict TLS 1.2/1.3 security"
+        ]
+      },
+      {
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "Which GGUF versions and quantization types are supported?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "ModelViz parses GGUF v2 and v3 headers directly via zero-copy mapping and supports all ggml_type IDs 0 through 39, including F32, F16, BF16, Q4_0, Q8_0, Q2_K–Q8_K, IQ1–IQ4, TQ1_0/TQ2_0, and MXFP4."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "How does ModelViz handle sharded SafeTensors and Hugging Face repos?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Locally, ModelViz parses single .safetensors files, model.safetensors.index.json shards, Diffusers model_index.json pipelines, and sibling config.json (sanitizing non-standard Infinity/NaN tokens). Remotely, it reads only SafeTensors headers via HTTP Range: bytes=0-7 and 8-{8+N-1}."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Which model architectures can ModelViz reconstruct?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "External JSON rules cover Dense/GQA/MLA Transformers, MoE (shared + routed experts), pure Mamba-2 SSM, Gated DeltaNet, Hybrid Nemotron-H and Qwen3.5, Multimodal VLMs, and Diffusion MMDiT (Flux.1/SD3) and UNet (SDXL/SD1.5), with a prefix-tree fallback for unknown models."
+            }
+          }
+        ]
+      }
+    ]
+  }
+  </script>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="#top" aria-label="ModelViz Home">
+        <img src="./favicon.svg" alt="" width="28" height="28">
+        <span>ModelViz</span>
+      </a>
+      <nav class="site-nav" aria-label="Primary navigation">
+        <a href="#demo">Live Demo</a>
+        <a href="#compatibility">Format Support</a>
+        <a href="#architectures">Architectures</a>
+        <a href="#quickstart">CLI &amp; Build</a>
+        <a href="#faq">FAQ</a>
+      </nav>
+      <div class="header-actions">
+        <a class="btn btn-ghost" href="https://github.com/cat-arch-tech/llm-visualizer" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <button type="button" id="theme-toggle" class="btn btn-ghost" aria-label="Switch to dark theme">
+          Dark Theme
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content">
+    <!-- Hero Section -->
+    <section id="top" class="hero">
+      <div class="container">
+        <div class="badge-row" aria-label="Key highlights">
+          <span class="badge badge-blue">GGUF v2 / v3 (ggml_type 0..39)</span>
+          <span class="badge badge-green">Single &amp; Sharded SafeTensors</span>
+          <span class="badge badge-purple">Diffusers &amp; HF HTTP Range</span>
+          <span class="badge badge-amber">Local-First · Zero Telemetry · AGPL-3.0</span>
+        </div>
+        <h1>Visualize GGUF &amp; SafeTensors Models Without Loading Weights.</h1>
+        <p class="hero-lead">
+          <strong>ModelViz</strong> inspects local <code>.gguf</code>, <code>.safetensors</code>, and Diffusers <code>model_index.json</code> checkpoints—plus remote Hugging Face repos via HTTP <code>Range</code> headers—reconstructing architecture graphs, quantization breakdowns, and exact 1K–1M VRAM footprints.
+        </p>
+        <div class="hero-cta">
+          <a class="btn btn-primary" href="#demo">Try Interactive Demo</a>
+          <a class="btn btn-secondary" href="https://github.com/cat-arch-tech/llm-visualizer" target="_blank" rel="noopener noreferrer">View on GitHub</a>
+          <a class="btn btn-ghost" href="#quickstart">CLI &amp; Build</a>
+          <a class="btn btn-ghost" href="./llms.txt">llms.txt</a>
+        </div>
+
+        <!-- GEO-Friendly Compatibility Snapshot -->
+        <dl class="facts-grid" aria-label="Format compatibility highlights">
+          <div class="fact-card">
+            <dt>GGUF v2 &amp; v3</dt>
+            <dd>40 Quants</dd>
+            <span class="fact-sub">F32–BF16, K-quants, I-quants, TQ, MXFP4</span>
+          </div>
+          <div class="fact-card">
+            <dt>SafeTensors</dt>
+            <dd>Single &amp; Sharded</dd>
+            <span class="fact-sub">index.json, overlap checks, config.json</span>
+          </div>
+          <div class="fact-card">
+            <dt>Hugging Face Remote</dt>
+            <dd>HTTP Range</dd>
+            <span class="fact-sub">Reads bytes 0–7 &amp; header JSON only</span>
+          </div>
+          <div class="fact-card">
+            <dt>Diffusers Pipelines</dt>
+            <dd>Multi-Component</dd>
+            <span class="fact-sub">transformer, unet, vae &amp; text_encoder*</span>
+          </div>
+        </dl>
+      </div>
+    </section>
+
+    <!-- Interactive Browser Demo -->
+    <section id="demo" class="section section-alt" aria-labelledby="demo-heading">
+      <div class="container">
+        <div class="section-header">
+          <h2 id="demo-heading">Interactive Architecture &amp; VRAM Demo</h2>
+          <p>
+            Switch between GGUF, SafeTensors, and Diffusers presets to explore collapsible graphs and live 1K–1M context VRAM math. Runs 100% locally.
+          </p>
+        </div>
+
+        <div class="preset-bar" role="tablist" aria-label="Model architecture presets" id="preset-tabs">
+          <button type="button" class="preset-btn is-active" role="tab" aria-selected="true" data-preset="qwen35">
+            Qwen3.5 Hybrid
+          </button>
+          <button type="button" class="preset-btn" role="tab" aria-selected="false" data-preset="flux1">
+            Flux.1 MMDiT
+          </button>
+          <button type="button" class="preset-btn" role="tab" aria-selected="false" data-preset="deepseek">
+            DeepSeek MoE
+          </button>
+          <button type="button" class="preset-btn" role="tab" aria-selected="false" data-preset="mamba2">
+            Mamba-Codestral-7B
+          </button>
+          <button type="button" class="preset-btn" role="tab" aria-selected="false" data-preset="llama3">
+            Llama-3-8B (GGUF)
+          </button>
+        </div>
+
+        <div class="model-summary" id="model-summary" aria-live="polite">
+          <div class="summary-item">
+            <span class="summary-label">Matched Rule</span>
+            <strong id="summary-rule">—</strong>
+          </div>
+          <div class="summary-item">
+            <span class="summary-label">Format &amp; Header</span>
+            <strong id="summary-format">—</strong>
+          </div>
+          <div class="summary-item">
+            <span class="summary-label">Total / Active Params</span>
+            <strong id="summary-params">—</strong>
+          </div>
+          <div class="summary-item">
+            <span class="summary-label">Layers</span>
+            <strong id="summary-layers">—</strong>
+          </div>
+        </div>
+
+        <div class="demo-grid">
+          <div class="panel">
+            <div class="panel-header">
+              <h3>Architecture Graph</h3>
+              <span class="panel-hint">Click any block to inspect</span>
+            </div>
+            <div class="graph-canvas" id="graph-canvas" aria-label="Architecture graph nodes"></div>
+            <div class="inspector-drawer" id="node-inspector" aria-live="polite">
+              <div class="inspector-title-row">
+                <h4 id="inspector-name">Select a node</h4>
+                <span class="pill" id="inspector-badge">—</span>
+              </div>
+              <p id="inspector-desc" class="inspector-desc"></p>
+              <div class="inspector-meta" id="inspector-meta"></div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-header">
+              <h3>VRAM &amp; State Calculator</h3>
+              <span class="panel-hint">Weights + KV-cache + recurrent state</span>
+            </div>
+
+            <div class="calc-controls">
+              <div class="control-group">
+                <div class="control-label-row">
+                  <label for="ctx-slider">Context Length</label>
+                  <strong id="ctx-value">32,768 (32K)</strong>
+                </div>
+                <input type="range" id="ctx-slider" min="10" max="20" step="1" value="15" aria-label="Context length power of two">
+                <div class="range-ticks" aria-hidden="true">
+                  <span>1K</span><span>8K</span><span>32K</span><span>128K</span><span>512K</span><span>1M</span>
+                </div>
+              </div>
+
+              <div class="control-row-2">
+                <div class="control-group">
+                  <label for="batch-select">Batch Size</label>
+                  <select id="batch-select">
+                    <option value="1" selected>1</option>
+                    <option value="2">2</option>
+                    <option value="4">4</option>
+                    <option value="8">8</option>
+                    <option value="16">16</option>
+                  </select>
+                </div>
+                <div class="control-group">
+                  <label for="kv-dtype-select">KV-Cache Dtype</label>
+                  <select id="kv-dtype-select">
+                    <option value="F16" selected>F16 (2 B)</option>
+                    <option value="BF16">BF16 (2 B)</option>
+                    <option value="FP8">FP8 (1 B)</option>
+                    <option value="Q8_0">Q8_0 (1.06 B)</option>
+                    <option value="Q4_0">Q4_0 (0.56 B)</option>
+                    <option value="F32">F32 (4 B)</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <div class="vram-total-box">
+              <span class="vram-total-label">Estimated Total VRAM</span>
+              <strong class="vram-total-value" id="vram-total">—</strong>
+            </div>
+
+            <div class="vram-bar-wrap" aria-label="Memory breakdown chart">
+              <svg id="vram-bar-svg" viewBox="0 0 400 22" width="100%" height="22" role="img" aria-label="Stacked memory breakdown bar">
+                <rect x="0" y="0" width="400" height="22" rx="6" class="bar-track"></rect>
+                <rect id="bar-weights" x="0" y="0" width="0" height="22" rx="6" class="bar-weights"></rect>
+                <rect id="bar-kv" x="0" y="0" width="0" height="22" rx="6" class="bar-kv"></rect>
+                <rect id="bar-state" x="0" y="0" width="0" height="22" rx="6" class="bar-state"></rect>
+              </svg>
+            </div>
+
+            <ul class="vram-breakdown" id="vram-breakdown">
+              <li>
+                <span class="dot dot-weights"></span>
+                <span class="vram-name">Static Weights</span>
+                <strong id="vram-weights">—</strong>
+              </li>
+              <li>
+                <span class="dot dot-kv"></span>
+                <span class="vram-name">Dynamic KV-Cache</span>
+                <strong id="vram-kv">—</strong>
+              </li>
+              <li>
+                <span class="dot dot-state"></span>
+                <span class="vram-name">Constant Recurrent State</span>
+                <strong id="vram-state">—</strong>
+              </li>
+            </ul>
+
+            <div class="calc-formula" id="calc-formula" aria-label="Memory formula"></div>
+            <p class="calc-note" id="calc-note"></p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Format Compatibility Matrix -->
+    <section id="compatibility" class="section" aria-labelledby="compat-heading">
+      <div class="container">
+        <div class="section-header">
+          <h2 id="compat-heading">GGUF &amp; SafeTensors Compatibility Matrix</h2>
+          <p>
+            Header-only parsing and strict validation across local files, sharded directories, and remote Hugging Face repositories.
+          </p>
+        </div>
+
+        <div class="table-wrap">
+          <table class="compare-table">
+            <thead>
+              <tr>
+                <th scope="col">Format / Source</th>
+                <th scope="col">Supported Specs &amp; Dtypes</th>
+                <th scope="col">Inspection Method &amp; Validation</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">GGUF (<code>.gguf</code>)</th>
+                <td>v2 &amp; v3 · <code>ggml_type</code> 0..39 (F32, F16, BF16, Q4_0–Q8_1, Q2_K–Q8_K, IQ1–IQ4, TQ1/TQ2, MXFP4)</td>
+                <td>Zero-copy header mmap, KV metadata arrays, payload bounds checks</td>
+              </tr>
+              <tr>
+                <th scope="row">SafeTensors (Local)</th>
+                <td>Single <code>.safetensors</code> &amp; sharded <code>model.safetensors.index.json</code> · F64–F4, BF16, FP8</td>
+                <td>Header-only read, data_offsets overlap &amp; bounds validation, sibling <code>config.json</code></td>
+              </tr>
+              <tr>
+                <th scope="row">Hugging Face Remote</th>
+                <td>Public &amp; gated <code>.safetensors</code> repos (<code>HF_TOKEN</code> supported)</td>
+                <td>HTTPS <code>Range: bytes=0-7</code> &amp; <code>8-{8+N-1}</code>, TLS 1.2/1.3, cross-origin token stripping</td>
+              </tr>
+              <tr>
+                <th scope="row">Diffusers Pipelines</th>
+                <td>Local &amp; remote <code>model_index.json</code> (<code>transformer</code>, <code>unet</code>, <code>vae</code>, <code>text_encoder*</code>, <code>image_encoder</code>)</td>
+                <td>Multi-component subgraph parsing + denoiser <code>config.json</code></td>
+              </tr>
+              <tr>
+                <th scope="row">Lenient <code>config.json</code></th>
+                <td>Non-standard Python JSON tokens (<code>Infinity</code>, <code>-Infinity</code>, <code>NaN</code>, e.g. <code>Mamba2Config</code>)</td>
+                <td>Pre-pass sanitizer outputs strict RFC 8259 JSON without failing</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Supported Architectures -->
+    <section id="architectures" class="section section-alt" aria-labelledby="arch-heading">
+      <div class="container">
+        <div class="section-header">
+          <h2 id="arch-heading">Declarative Architecture Rules (<code>rules/*.json</code>)</h2>
+          <p>
+            External JSON rules reconstruct collapsible graphs and memory formulas—add new models without recompiling.
+          </p>
+        </div>
+
+        <div class="card-grid-3">
+          <article class="info-card">
+            <h3>Transformers &amp; MoE</h3>
+            <p>
+              Dense, GQA, and MLA (Llama, Qwen, Mistral, Gemma, DeepSeek-MLA) plus MoE with <code>e_score_correction_bias</code> and <code>shared_experts</code> (active vs. total params).
+            </p>
+          </article>
+
+          <article class="info-card">
+            <h3>SSM &amp; Hybrid Models</h3>
+            <p>
+              Pure Mamba-2 (<code>Mamba-Codestral-7B</code>), Gated DeltaNet, Nemotron-H (<code>hybrid_override_pattern</code> + MTP), and Qwen3.5 (<code>3×DeltaNet → 1×Attn</code>).
+            </p>
+          </article>
+
+          <article class="info-card">
+            <h3>Diffusion &amp; VLMs</h3>
+            <p>
+              MMDiT/DiT (Flux.1, SD3/3.5, Wan2.1), UNet (SDXL, SD 1.5), Multimodal VLMs (Vision/Audio + Projector), plus prefix-tree fallback for unknown models.
+            </p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- CLI & Build Quickstart -->
+    <section id="quickstart" class="section" aria-labelledby="quick-heading">
+      <div class="container">
+        <div class="section-header">
+          <h2 id="quick-heading">CLI &amp; Build Quickstart</h2>
+          <p>
+            Native Windows 11 GUI (<code>modelviz-gui.exe</code>), CLI (<code>modelviz-cli.exe</code>), and portable C17 ABI (<code>include/modelviz.h</code>).
+          </p>
+        </div>
+
+        <div class="card-grid-2">
+          <div class="code-card">
+            <h3>Inspect Local &amp; Remote Models</h3>
+            <pre><code># Local GGUF at 32K context
+modelviz-cli.exe llama-3-8b-q4_k_m.gguf --ctx 32768
+
+# Sharded SafeTensors -> architecture graph JSON
+modelviz-cli.exe Mamba-Codestral-7B --graph --rules-dir rules
+
+# Remote Hugging Face repo (HTTP Range headers only)
+modelviz-cli.exe --hf mistralai/Mamba-Codestral-7B-v0.1 --ctx 131072</code></pre>
+          </div>
+
+          <div class="code-card">
+            <h3>Build on Windows 11 (MSVC)</h3>
+            <pre><code>cmake --preset windows-x64
+cmake --build --preset windows-x64-release
+ctest --preset windows-x64-release --output-on-failure</code></pre>
+            <p class="code-caption">
+              Zero telemetry, zero weight loading, and OS-agnostic C++20 core ready for Linux, macOS, and Android.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- FAQ -->
+    <section id="faq" class="section section-alt" aria-labelledby="faq-heading">
+      <div class="container">
+        <div class="section-header">
+          <h2 id="faq-heading">FAQ</h2>
+        </div>
+
+        <div class="faq-list">
+          <details open>
+            <summary>Which GGUF versions and quantization types are supported?</summary>
+            <p>
+              GGUF v2 and v3 with all <code>ggml_type</code> IDs 0..39 (F32, F16, BF16, Q4_0–Q8_1, Q2_K–Q8_K, IQ1–IQ4, TQ1_0/TQ2_0, MXFP4), parsed header-only via zero-copy mmap.
+            </p>
+          </details>
+
+          <details>
+            <summary>How does ModelViz inspect SafeTensors and Hugging Face repos without downloading weights?</summary>
+            <p>
+              Locally it maps only the header slice and validates shard manifests. Remotely it sends <code>Range: bytes=0-7</code> and <code>Range: bytes=8-{8+N-1}</code> over TLS 1.2/1.3, enforcing HTTP <code>206</code> and stripping <code>Authorization</code> on cross-origin redirects.
+            </p>
+          </details>
+
+          <details>
+            <summary>How is VRAM estimated for hybrid SSM/Transformer and Diffusion models?</summary>
+            <p>
+              KV-cache counts <em>only</em> attention layers (with GQA, sliding-window, or MLA compression, and <code>0 B</code> for Diffusion). Mamba-2 and DeltaNet layers use constant-size recurrent state independent of context length.
+            </p>
+          </details>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <p>
+        <strong>ModelViz</strong> · GNU AGPL-3.0 · <code>yyjson</code> &amp; <code>Dear ImGui</code> (MIT)
+      </p>
+      <p class="footer-meta">
+        Zero cookies · Zero trackers · Strict CSP ·
+        <a href="https://github.com/cat-arch-tech/llm-visualizer" target="_blank" rel="noopener noreferrer">GitHub Repo</a> ·
+        <a href="./llms.txt">llms.txt</a> ·
+        <a href="./robots.txt">robots.txt</a> ·
+        <a href="./sitemap.xml">sitemap.xml</a>
+      </p>
+    </div>
+  </footer>
+
+  <script defer src="./app.js"></script>
+</body>
+</html>

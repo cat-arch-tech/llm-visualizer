@@ -173,7 +173,14 @@ bool contains_crlf(std::string_view sv) noexcept {
 }
 
 bool is_loopback_host(std::string_view host) noexcept {
-    return iequals_ascii(host, "localhost") || host == "127.0.0.1" || host == "::1";
+    return iequals_ascii(host, "localhost") || host == "127.0.0.1" || host == "::1" ||
+           host == "[::1]" || host.starts_with("127.");
+}
+
+bool is_link_local_or_unspecified_host(std::string_view host) noexcept {
+    return host.starts_with("169.254.") || host == "0.0.0.0" ||
+           iequals_ascii(host, "[::]") || host == "::" ||
+           iequals_ascii(host, "fe80:") || host.starts_with("[fe80:");
 }
 
 std::vector<HttpHeader> parse_raw_headers(const std::wstring& raw_headers_w) {
@@ -289,6 +296,16 @@ private:
                 return Status::error(
                     StatusCode::HttpError,
                     "Refusing HTTPS to HTTP downgrade redirect to '" + parsed.host_utf8 + "'"
+                );
+            }
+
+            if (hop > 0 && !is_loopback_host(origin_host) &&
+                (is_loopback_host(parsed.host_utf8) ||
+                 is_link_local_or_unspecified_host(parsed.host_utf8))) {
+                return Status::error(
+                    StatusCode::HttpError,
+                    "Refusing redirect from public origin to loopback/link-local host '" +
+                        parsed.host_utf8 + "'"
                 );
             }
 

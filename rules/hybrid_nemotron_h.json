@@ -35,7 +35,7 @@
         { "id": "in_proj", "label": "Input Projection (Split z | x,B,C | dt)", "op": "linear_split", "role": "Projects residual into gate z, conv inputs [x, B, C], and step dt", "tensor_match": ["in_proj", "ssm_in"] },
         { "id": "conv1d", "label": "Causal Conv1D + SiLU", "op": "conv1d", "role": "Depthwise causal 1D convolution over [x, B, C] with SiLU activation", "tensor_match": ["conv1d", "ssm_conv1d"] },
         { "id": "ssd_scan", "label": "Multi-Head SSD Scan", "op": "ssm_scan", "role": "State Space Duality recurrent scan using A_log, dt_bias, and skip D", "tensor_match": ["A_log", "ssm_a", "dt_bias", "ssm_dt", ".D", "ssm_d"] },
-        { "id": "gated_norm", "label": "Gated RMSNorm (y * SiLU(z))", "op": "gated_rmsnorm", "role": "Applies z gate branch and normalizes SSD output", "tensor_match": ["mixer.norm", "ssm_norm"] },
+        { "id": "gated_norm", "label": "Gated RMSNorm (y * SiLU(z))", "op": "gated_rmsnorm", "role": "Applies z gate branch and normalizes SSD output", "tensor_match": ["mixer.norm.weight", "mixer.norm", "ssm_norm"] },
         { "id": "out_proj", "label": "Output Projection", "op": "linear", "role": "Projects gated SSD output back to residual stream", "tensor_match": ["out_proj", "ssm_out"] }
       ],
       "edges": [
