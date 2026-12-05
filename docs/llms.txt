@@ -1,6 +1,6 @@
-# ModelViz — GGUF & SafeTensors ML Model Visualizer
+# llm-visualizer — GGUF & SafeTensors ML Model Visualizer
 
-> ModelViz is a local-first C++20/C17 desktop and CLI tool for inspecting GGUF, SafeTensors, and Diffusers model architectures, quantization formats, and runtime VRAM footprints—without loading or downloading tensor weights.
+> llm-visualizer is a local-first C++20/C17 desktop and CLI tool for inspecting GGUF, SafeTensors, and Diffusers model architectures, quantization formats, and runtime VRAM footprints—without loading or downloading tensor weights.
 > Repository: https://github.com/cat-arch-tech/llm-visualizer
 
 ## Format Compatibility

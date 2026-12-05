@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>ModelViz — GGUF &amp; SafeTensors ML Model Visualizer</title>
+  <title>llm-visualizer — GGUF &amp; SafeTensors ML Model Visualizer</title>
   <meta name="description" content="Visualize GGUF (v2/v3, ggml_type 0..39), single and sharded SafeTensors, Diffusers pipelines, and remote Hugging Face repos without loading weights. Supports Transformers, MoE, Mamba-2, Hybrid DeltaNet, and Diffusion.">
   <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large">
   <meta name="referrer" content="no-referrer">
@@ -17,11 +17,11 @@
   <link rel="canonical" href="https://cat-arch-tech.github.io/llm-visualizer/">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://cat-arch-tech.github.io/llm-visualizer/">
-  <meta property="og:title" content="ModelViz — GGUF &amp; SafeTensors ML Model Visualizer">
+  <meta property="og:title" content="llm-visualizer — GGUF &amp; SafeTensors ML Model Visualizer">
   <meta property="og:description" content="Deep compatibility for GGUF v2/v3 (all 40 ggml_type quants), single/sharded SafeTensors, Diffusers model_index.json, and remote Hugging Face Range headers.">
   <meta property="og:image" content="https://cat-arch-tech.github.io/llm-visualizer/og-card.svg">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="ModelViz — GGUF &amp; SafeTensors ML Model Visualizer">
+  <meta name="twitter:title" content="llm-visualizer — GGUF &amp; SafeTensors ML Model Visualizer">
   <meta name="twitter:description" content="Inspect GGUF, SafeTensors, and Diffusers architectures plus exact KV-cache and recurrent-state VRAM without loading weights.">
   <meta name="twitter:image" content="https://cat-arch-tech.github.io/llm-visualizer/og-card.svg">
 
@@ -35,7 +35,7 @@
     "@graph": [
       {
         "@type": "SoftwareApplication",
-        "name": "ModelViz",
+        "name": "llm-visualizer",
         "applicationCategory": "DeveloperApplication",
         "operatingSystem": "Windows 11 (x64); Portable C++20 Core for Linux, macOS, Android",
         "softwareVersion": "1.0",
@@ -66,20 +66,20 @@
             "name": "Which GGUF versions and quantization types are supported?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "ModelViz parses GGUF v2 and v3 headers directly via zero-copy mapping and supports all ggml_type IDs 0 through 39, including F32, F16, BF16, Q4_0, Q8_0, Q2_K–Q8_K, IQ1–IQ4, TQ1_0/TQ2_0, and MXFP4."
+              "text": "llm-visualizer parses GGUF v2 and v3 headers directly via zero-copy mapping and supports all ggml_type IDs 0 through 39, including F32, F16, BF16, Q4_0, Q8_0, Q2_K–Q8_K, IQ1–IQ4, TQ1_0/TQ2_0, and MXFP4."
             }
           },
           {
             "@type": "Question",
-            "name": "How does ModelViz handle sharded SafeTensors and Hugging Face repos?",
+            "name": "How does llm-visualizer handle sharded SafeTensors and Hugging Face repos?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Locally, ModelViz parses single .safetensors files, model.safetensors.index.json shards, Diffusers model_index.json pipelines, and sibling config.json (sanitizing non-standard Infinity/NaN tokens). Remotely, it reads only SafeTensors headers via HTTP Range: bytes=0-7 and 8-{8+N-1}."
+              "text": "Locally, llm-visualizer parses single .safetensors files, model.safetensors.index.json shards, Diffusers model_index.json pipelines, and sibling config.json (sanitizing non-standard Infinity/NaN tokens). Remotely, it reads only SafeTensors headers via HTTP Range: bytes=0-7 and 8-{8+N-1}."
             }
           },
           {
             "@type": "Question",
-            "name": "Which model architectures can ModelViz reconstruct?",
+            "name": "Which model architectures can llm-visualizer reconstruct?",
             "acceptedAnswer": {
               "@type": "Answer",
               "text": "External JSON rules cover Dense/GQA/MLA Transformers, MoE (shared + routed experts), pure Mamba-2 SSM, Gated DeltaNet, Hybrid Nemotron-H and Qwen3.5, Multimodal VLMs, and Diffusion MMDiT (Flux.1/SD3) and UNet (SDXL/SD1.5), with a prefix-tree fallback for unknown models."
@@ -96,9 +96,9 @@
 
   <header class="site-header">
     <div class="container header-inner">
-      <a class="brand" href="#top" aria-label="ModelViz Home">
+      <a class="brand" href="#top" aria-label="llm-visualizer Home">
         <img src="./favicon.svg" alt="" width="28" height="28">
-        <span>ModelViz</span>
+        <span>llm-visualizer</span>
       </a>
       <nav class="site-nav" aria-label="Primary navigation">
         <a href="#demo">Live Demo</a>
@@ -128,7 +128,7 @@
         </div>
         <h1>Visualize GGUF &amp; SafeTensors Models Without Loading Weights.</h1>
         <p class="hero-lead">
-          <strong>ModelViz</strong> inspects local <code>.gguf</code>, <code>.safetensors</code>, and Diffusers <code>model_index.json</code> checkpoints—plus remote Hugging Face repos via HTTP <code>Range</code> headers—reconstructing architecture graphs, quantization breakdowns, and exact 1K–1M VRAM footprints.
+          <strong>llm-visualizer</strong> inspects local <code>.gguf</code>, <code>.safetensors</code>, and Diffusers <code>model_index.json</code> checkpoints—plus remote Hugging Face repos via HTTP <code>Range</code> headers—reconstructing architecture graphs, quantization breakdowns, and exact 1K–1M VRAM footprints.
         </p>
         <div class="hero-cta">
           <a class="btn btn-primary" href="#demo">Try Interactive Demo</a>
@@ -447,7 +447,7 @@ ctest --preset windows-x64-release --output-on-failure</code></pre>
           </details>
 
           <details>
-            <summary>How does ModelViz inspect SafeTensors and Hugging Face repos without downloading weights?</summary>
+            <summary>How does llm-visualizer inspect SafeTensors and Hugging Face repos without downloading weights?</summary>
             <p>
               Locally it maps only the header slice and validates shard manifests. Remotely it sends <code>Range: bytes=0-7</code> and <code>Range: bytes=8-{8+N-1}</code> over TLS 1.2/1.3, enforcing HTTP <code>206</code> and stripping <code>Authorization</code> on cross-origin redirects.
             </p>
@@ -467,7 +467,7 @@ ctest --preset windows-x64-release --output-on-failure</code></pre>
   <footer class="site-footer">
     <div class="container footer-inner">
       <p>
-        <strong>ModelViz</strong> · GNU AGPL-3.0 · <code>yyjson</code> &amp; <code>Dear ImGui</code> (MIT)
+        <strong>llm-visualizer</strong> · GNU AGPL-3.0 · <code>yyjson</code> &amp; <code>Dear ImGui</code> (MIT)
       </p>
       <p class="footer-meta">
         Zero cookies · Zero trackers · Strict CSP ·
